@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Inch Unit Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://aistudiocdn.com/react@^19.2.0",
+    "react-dom/": "https://aistudiocdn.com/react-dom@^19.2.0/",
+    "react/": "https://aistudiocdn.com/react@^19.2.0/"
+  }
+}
+</script>
+</head>
+<body class="bg-slate-900">
+    <div id="root"></div>
+
+    <!-- React Dependencies -->
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <!-- Babel for JSX/TS Transpilation -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Application Code -->
+    <script type="text/babel" data-type="module">
+        // --- FROM types.ts ---
+        // The type definitions are directly available to the other components.
+        // No need for 'export' keyword.
+        
+        // --- FROM utils/inchFormatter.ts ---
+        // All utility functions are defined here and are available to the App component.
+        // No need for 'export' keyword.
+
+        /**
+         * Calculates the greatest common divisor of two numbers using the Euclidean algorithm.
+         */
+        const gcd = (a, b) => {
+            return b === 0 ? a : gcd(b, a % b);
+        };
+
+        /**
+         * Parses a string representation of inches into a decimal number.
+         * Handles whole numbers ("12"), decimals ("12.5"), fractions ("1/2"), and mixed numbers ("12 1/2").
+         */
+        const parseInchInput = (str) => {
+            str = str.trim();
+            if (!str) return NaN;
+
+            const mixedParts = str.split(' ').filter(Boolean);
+            if (mixedParts.length === 2) {
+                const whole = parseFloat(mixedParts[0]);
+                const fractionParts = mixedParts[1].split('/');
+                if (fractionParts.length === 2) {
+                    const num = parseInt(fractionParts[0], 10);
+                    const den = parseInt(fractionParts[1], 10);
+                    if (!isNaN(whole) && !isNaN(num) && !isNaN(den) && den !== 0) {
+                        return whole + (num / den);
+                    }
+                }
+            }
+
+            if (str.includes('/')) {
+                const fractionParts = str.split('/');
+                if (fractionParts.length === 2) {
+                    const num = parseInt(fractionParts[0], 10);
+                    const den = parseInt(fractionParts[1], 10);
+                    if (!isNaN(num) && !isNaN(den) && den !== 0) {
+                        return num / den;
+                    }
+                }
+            }
+
+            const val = parseFloat(str);
+            return isNaN(val) ? NaN : val;
+        };
+        
+        /**
+         * Parses a string representation of feet and inches (e.g., "5' 6 1/2") into a total decimal number of inches.
+         */
+        const parseFeetAndInchesInput = (str) => {
+            str = str.trim().replace(/"/g, ''); 
+            if (str === '') return NaN;
+
+            const partsWithFootMarker = str.split("'");
+
+            if (partsWithFootMarker.length > 2) return NaN;
+
+            if (partsWithFootMarker.length === 2) {
+                let totalInches = 0;
+                const feetStr = partsWithFootMarker[0].trim();
+                const inchesStr = partsWithFootMarker[1].trim();
+
+                if (feetStr) {
+                     const feetValue = parseInchInput(feetStr);
+                     if (isNaN(feetValue)) return NaN;
+                     totalInches += feetValue * 12;
+                }
+                
+                if (inchesStr) {
+                    const inchesValue = parseInchInput(inchesStr);
+                    if (isNaN(inchesValue)) return NaN;
+                    totalInches += inchesValue;
+                }
+                return totalInches;
+            } 
+            
+            const spaceParts = str.split(' ').filter(Boolean);
+            if (spaceParts.length === 0) return NaN;
+
+            if (spaceParts.length > 1) {
+                const feetStr = spaceParts[0];
+                const inchesStr = spaceParts.slice(1).join(' ');
+
+                const feetValue = parseInchInput(feetStr);
+                const inchesValue = parseInchInput(inchesStr);
+
+                if (!isNaN(feetValue) && !isNaN(inchesValue)) {
+                    if (spaceParts.length === 2 && spaceParts[1].includes('/')) {
+                       // This is a mixed number, fall through.
+                    } else {
+                        return (feetValue * 12) + inchesValue;
+                    }
+                }
+            }
+            
+            if (spaceParts.length === 1 && !str.includes('/')) {
+                const val = parseFloat(str);
+                if (!isNaN(val)) {
+                    return val * 12;
+                }
+            }
+            
+            const inchesValue = parseInchInput(str);
+            return isNaN(inchesValue) ? NaN : inchesValue;
+        };
+
+        /**
+         * Converts a decimal number to a user-friendly inch format (mixed number fraction).
+         */
+        const formatToInches = (num) => {
+            if (isNaN(num) || !isFinite(num)) {
+                return "Invalid Result";
+            }
+
+            const whole = Math.floor(num);
+            const fraction = num - whole;
+
+            if (fraction === 0) {
+                return whole.toString();
+            }
+            
+            const denominators = [2, 4, 8, 16, 32, 64];
+            let bestFit = { num: 0, den: 1, error: Math.abs(fraction) };
+
+            for (const den of denominators) {
+                const num = Math.round(fraction * den);
+                if (num === 0) continue;
+
+                const error = Math.abs(fraction - (num / den));
+                if (error < bestFit.error) {
+                    bestFit = { num, den, error };
+                }
+            }
+            
+            if (bestFit.num === 0) {
+                return whole.toString();
+            }
+
+            const commonDivisor = gcd(bestFit.num, bestFit.den);
+            const simplifiedNum = bestFit.num / commonDivisor;
+            const simplifiedDen = bestFit.den / commonDivisor;
+
+            if (simplifiedNum === simplifiedDen) {
+              return (whole + 1).toString();
+            }
+
+            const fractionStr = `${simplifiedNum}/${simplifiedDen}`;
+
+            return whole > 0 ? `${whole} ${fractionStr}` : fractionStr;
+        };
+
+        /**
+         * Converts a total number of inches into a feet-and-inches string format.
+         */
+        const formatToFeetAndInches = (totalInches) => {
+            if (isNaN(totalInches) || !isFinite(totalInches)) {
+                return "Invalid Result";
+            }
+            if (totalInches === 0) return '0"';
+
+            const isNegative = totalInches < 0;
+            const absTotalInches = Math.abs(totalInches);
+
+            const feet = Math.floor(absTotalInches / 12);
+            const remainingInches = absTotalInches % 12;
+
+            const feetStr = feet > 0 ? `${feet}'` : '';
+            const inchesStr = remainingInches > 0 ? `${formatToInches(remainingInches)}"` : '';
+
+            let resultStr = '';
+            if (feet > 0 && remainingInches > 0) {
+                resultStr = `${feetStr} ${inchesStr}`;
+            } else if (feet > 0) {
+                resultStr = feetStr;
+            } else {
+                resultStr = inchesStr;
+            }
+            
+            return isNegative ? `-(${resultStr})` : resultStr;
+        };
+
+
+        // --- FROM App.tsx ---
+        // Main App Component, using the functions and types defined above.
+        // No 'import' or 'export default' needed.
+        const { useState, useEffect } = React;
+
+        const App = () => {
+            const [input1, setInput1] = useState('');
+            const [input2, setInput2] = useState('');
+            const [unit1, setUnit1] = useState('ft_in');
+            const [unit2, setUnit2] = useState('ft_in');
+            const [operation, setOperation] = useState('add');
+            const [result, setResult] = useState(null);
+            const [resultUnit, setResultUnit] = useState('');
+            const [error, setError] = useState(null);
+            const [history, setHistory] = useState([]);
+
+            useEffect(() => {
+                if (result) {
+                    switch (result.unitType) {
+                        case 'length':
+                            setResultUnit('ft_in');
+                            break;
+                        case 'area':
+                            setResultUnit('in2');
+                            break;
+                        default:
+                            setResultUnit('');
+                            break;
+                    }
+                }
+            }, [result]);
+
+            const handleCalculate = () => {
+                setError(null);
+                setResult(null);
+
+                const parseValue = (input, unit) => {
+                    if (unit === 'ft_in') {
+                        return parseFeetAndInchesInput(input);
+                    }
+                    return parseInchInput(input);
+                };
+
+                const val1 = parseValue(input1, unit1);
+                const val2 = parseValue(input2, unit2);
+
+                if (isNaN(val1) || isNaN(val2)) {
+                    setError('Invalid input. Please use formats like "5\' 6 1/2", "10.5", or "3/4".');
+                    return;
+                }
+                
+                const toInches = (value, unit) => {
+                    if (unit === 'ft') return value * 12;
+                    return value;
+                };
+
+                const normalizedVal1 = toInches(val1, unit1);
+                const normalizedVal2 = toInches(val2, unit2);
+
+                const val1IsLength = unit1 !== 'none';
+                const val2IsLength = unit2 !== 'none';
+
+                let calculatedValue;
+                let resultUnitType;
+
+                if (operation === 'add' || operation === 'subtract') {
+                    if (val1IsLength !== val2IsLength) {
+                        setError("Cannot add or subtract a length and a unitless number.");
+                        return;
+                    }
+                    resultUnitType = val1IsLength ? 'length' : 'ratio';
+                    const v1 = val1IsLength ? normalizedVal1 : val1;
+                    const v2 = val2IsLength ? normalizedVal2 : val2;
+                    calculatedValue = operation === 'add' ? v1 + v2 : v1 - v2;
+                } else if (operation === 'multiply') {
+                    if (val1IsLength && val2IsLength) {
+                        resultUnitType = 'area';
+                        calculatedValue = normalizedVal1 * normalizedVal2;
+                    } else if (val1IsLength) {
+                        resultUnitType = 'length';
+                        calculatedValue = normalizedVal1 * val2;
+                    } else if (val2IsLength) {
+                        resultUnitType = 'length';
+                        calculatedValue = val1 * normalizedVal2;
+                    } else {
+                        resultUnitType = 'ratio';
+                        calculatedValue = val1 * val2;
+                    }
+                } else { // divide
+                    if (val2 === 0) {
+                        setError("Cannot divide by zero.");
+                        return;
+                    }
+                    if (val1IsLength && val2IsLength) {
+                        resultUnitType = 'ratio';
+                        calculatedValue = normalizedVal1 / normalizedVal2;
+                    } else if (val1IsLength) {
+                        resultUnitType = 'length';
+                        calculatedValue = normalizedVal1 / val2;
+                    } else if (!val1IsLength && val2IsLength) {
+                        setError("Dividing a unitless number by a length is not supported.");
+                        return;
+                    } else {
+                        resultUnitType = 'ratio';
+                        calculatedValue = val1 / val2;
+                    }
+                }
+
+                const currentResult = { value: calculatedValue, unitType: resultUnitType };
+                setResult(currentResult);
+
+                const newHistoryEntry = { input1, unit1, input2, unit2, operation, result: currentResult };
+                setHistory(prev => [newHistoryEntry, ...prev].slice(0, 10));
+            };
+
+            const handleLoadFromHistory = (entry) => {
+                setInput1(entry.input1);
+                setUnit1(entry.unit1);
+                setInput2(entry.input2);
+                setUnit2(entry.unit2);
+                setOperation(entry.operation);
+                setResult(entry.result);
+                setError(null);
+            };
+            
+            const handleClearHistory = () => setHistory([]);
+
+            const getOperationSymbol = (op) => ({ add: '+', subtract: '-', multiply: '×', divide: '÷' })[op];
+            const unitDisplayMap = { 'ft_in': "ft' in\"", 'in': 'in', 'ft': 'ft', 'none': 'none' };
+
+            const formatHistoryResult = (result) => {
+                switch (result.unitType) {
+                    case 'length': return formatToFeetAndInches(result.value);
+                    case 'area': return `${(result.value).toFixed(2)} in²`;
+                    case 'ratio': return result.value.toFixed(2);
+                }
+            };
+            
+            const renderResult = () => {
+                if (!result) return null;
+
+                let displayValue = '';
+                let unitOptions = null;
+                
+                switch (result.unitType) {
+                    case 'length':
+                        switch (resultUnit) {
+                            case 'ft_in':
+                                displayValue = formatToFeetAndInches(result.value);
+                                break;
+                            case 'ft':
+                                displayValue = `${(result.value / 12).toFixed(4)} ft`;
+                                break;
+                            case 'in':
+                                displayValue = `${result.value.toFixed(4)} in`;
+                                break;
+                        }
+                        unitOptions = (
+                            <select value={resultUnit} onChange={e => setResultUnit(e.target.value)} className="bg-slate-700/50 rounded-md p-1 text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                                <option value="ft_in">ft' in"</option>
+                                <option value="ft">ft</option>
+                                <option value="in">in</option>
+                            </select>
+                        );
+                        break;
+                    case 'area':
+                        switch (resultUnit) {
+                            case 'ft2':
+                                displayValue = `${(result.value / 144).toFixed(4)} ft²`;
+                                break;
+                            default: // 'in2'
+                                displayValue = `${result.value.toFixed(4)} in²`;
+                                break;
+                        }
+                        unitOptions = (
+                            <select value={resultUnit} onChange={e => setResultUnit(e.target.value)} className="bg-slate-700/50 rounded-md p-1 text-xs focus:outline-none focus:ring-2 focus:ring-cyan-500">
+                                <option value="in2">in²</option>
+                                <option value="ft2">ft²</option>
+                            </select>
+                        );
+                        break;
+                    case 'ratio':
+                        displayValue = result.value.toFixed(4);
+                        break;
+                }
+                
+                return (
+                    <div className="text-center" aria-live="polite">
+                        <div className="flex justify-center items-center gap-2 mb-2">
+                            <p className="text-sm text-slate-400 uppercase tracking-wider">Result</p>
+                            {unitOptions}
+                        </div>
+                        <p className="text-5xl font-bold text-cyan-400 break-all">{displayValue}</p>
+                    </div>
+                );
+            };
+
+            const inputGroup = (value, setter, unit, unitSetter, label) => (
+                <div className="flex-1 flex gap-2">
+                    <input type="text" value={value} onChange={(e) => setter(e.target.value)} placeholder="e.g., 5' 6 1/2" className="w-full bg-slate-900 border-2 border-slate-700 rounded-lg px-4 py-3 text-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-200" aria-label={label} />
+                    <select value={unit} onChange={e => unitSetter(e.target.value)} className="bg-slate-900 border-2 border-slate-700 rounded-lg px-3 py-3 text-lg text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-200 appearance-none text-center" aria-label={`${label} unit`}>
+                        <option value="ft_in">ft' in"</option>
+                        <option value="ft">ft</option>
+                        <option value="in">in</option>
+                        <option value="none">none</option>
+                    </select>
+                </div>
+            );
+            
+            return (
+                <div className="min-h-screen bg-slate-900 font-sans text-slate-200 flex items-center justify-center p-4">
+                    <div className="w-full max-w-6xl mx-auto flex flex-col md:flex-row gap-8">
+                        {/* Calculator Section */}
+                        <div className="flex-grow md:max-w-2xl">
+                            <header className="text-center mb-8">
+                                <h1 className="text-4xl md:text-5xl font-bold text-cyan-400">Inch Calculator</h1>
+                                <p className="text-slate-400 mt-2">Perform arithmetic on US customary units.</p>
+                            </header>
+                            <main className="bg-slate-800 p-6 md:p-8 rounded-2xl shadow-2xl shadow-cyan-500/10">
+                                <div className="space-y-6">
+                                    <div className="flex flex-col sm:flex-row items-center gap-4">
+                                        {inputGroup(input1, setInput1, unit1, setUnit1, "First value")}
+                                        <select value={operation} onChange={(e) => setOperation(e.target.value)} className="bg-slate-900 border-2 border-slate-700 rounded-lg px-4 py-3 text-2xl font-bold text-slate-200 focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-cyan-500 transition duration-200" aria-label="Select operation">
+                                            <option value="add">+</option>
+                                            <option value="subtract">-</option>
+                                            <option value="multiply">×</option>
+                                            <option value="divide">÷</option>
+                                        </select>
+                                        {inputGroup(input2, setInput2, unit2, setUnit2, "Second value")}
+                                    </div>
+                                    <button onClick={handleCalculate} className="w-full bg-cyan-600 text-white font-bold py-4 rounded-lg text-xl hover:bg-cyan-500 focus:outline-none focus:ring-4 focus:ring-cyan-500/50 transform hover:scale-105 transition-all duration-300 shadow-lg">
+                                        Calculate
+                                    </button>
+                                </div>
+                                {(result || error) && (
+                                    <div className="mt-8 pt-6 border-t border-slate-700">
+                                        {error && <div className="bg-red-900/50 border border-red-700 text-red-300 px-4 py-3 rounded-lg text-center" role="alert"><p>{error}</p></div>}
+                                        {result && renderResult()}
+                                    </div>
+                                )}
+                            </main>
+                             <footer className="text-center mt-8 text-slate-500 text-sm">
+                                <p>Designed for precision and ease of use.</p>
+                            </footer>
+                        </div>
+
+                        {/* History Section */}
+                        <aside className="w-full md:w-80 lg:w-96 flex-shrink-0">
+                            <div className="flex justify-between items-center mb-4 sticky top-4">
+                                 <h2 className="text-2xl font-bold text-slate-300">History</h2>
+                                 {history.length > 0 && (
+                                    <button onClick={handleClearHistory} className="text-sm bg-red-800/50 text-red-300 px-3 py-1 rounded-md hover:bg-red-700/50 transition-colors duration-200">
+                                        Clear
+                                    </button>
+                                 )}
+                            </div>
+                            <div className="bg-slate-800 p-4 rounded-xl shadow-lg max-h-[60vh] overflow-y-auto space-y-2">
+                                {history.length === 0 ? (
+                                    <p className="text-slate-500 text-center py-4">No calculations yet.</p>
+                                ) : (
+                                    history.map((entry, index) => (
+                                        <button key={index} onClick={() => handleLoadFromHistory(entry)} className="w-full text-left p-3 bg-slate-900/70 rounded-lg hover:bg-slate-700/50 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-cyan-500" aria-label={`Reload calculation: ${entry.input1} ${entry.unit1} ${getOperationSymbol(entry.operation)} ${entry.input2} ${entry.unit2}`}>
+                                            <div className="flex justify-between items-center gap-2">
+                                                <span className="text-slate-400 text-sm truncate flex-shrink">
+                                                    {entry.input1 || '0'} {unitDisplayMap[entry.unit1]} {getOperationSymbol(entry.operation)} {entry.input2 || '0'} {unitDisplayMap[entry.unit2]}
+                                                </span>
+                                                <span className="text-cyan-400 font-semibold text-base ml-2 flex-shrink-0">
+                                                   = {formatHistoryResult(entry.result)}
+                                                </span>
+                                            </div>
+                                        </button>
+                                    ))
+                                )}
+                            </div>
+                        </aside>
+                    </div>
+                </div>
+            );
+        };
+        
+        // --- FROM index.tsx ---
+        // Renders the App component to the DOM.
+        const rootElement = document.getElementById('root');
+        const root = ReactDOM.createRoot(rootElement);
+        root.render(
+            <React.StrictMode>
+                <App />
+            </React.StrictMode>
+        );
+
+    </script>
+</body>
+</html>
+"Initial commit for calculator app"
